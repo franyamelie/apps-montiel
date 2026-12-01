@@ -98,7 +98,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <h1>&#x1F4C5; Parte Diario de Trabajo &mdash; FRAN (CH&Oacute;FER)</h1>
 <div class="sub">
   <span>Talleres Montiel S.L. &middot; 2024&ndash;2026 &middot; <strong id="total-count">500</strong> partes</span>
-  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261201-lista3</span>
+  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261201-lista4</span>
   <span id="nube-estado" style="font-size:11px;font-weight:600"></span>
   <button onclick="exportBackup()">&#x2B07; Backup JSON</button>
   <button class="ghost" onclick="document.getElementById('imp-file').click()">&#x2B06; Importar JSON</button>
@@ -333,7 +333,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 
 <!-- MODAL COMPARTIR IMAGEN -->
 <div id="modal-preview" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;align-items:center;justify-content:center">
-  <div style="background:#fff;border-radius:14px;width:min(760px,96vw);height:min(92vh,900px);display:flex;flex-direction:column;overflow:hidden">
+  <div style="background:#fff;border-radius:14px;width:min(1000px,97vw);height:min(94vh,940px);display:flex;flex-direction:column;overflow:hidden">
     <div style="display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid #e5e3dc;flex-wrap:wrap">
       <div style="font-size:14px;font-weight:600;color:#1a1a18;margin-right:auto">Vista previa del parte</div>
       <button onclick="cerrarPreview()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888780">&#x2715;</button>
@@ -344,11 +344,14 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
       <button id="pv-t-wa" onclick="pvTab('wa')" class="pv-tab">&#x1F4F1; WhatsApp</button>
       <button id="pv-t-email" onclick="pvTab('email')" class="pv-tab">&#x2709; Email</button>
     </div>
-    <div id="pv-body" style="flex:1;overflow:auto;background:#e9e8e3;padding:10px"></div>
+    <div class="pv-main">
+      <div id="pv-opc"></div>
+      <div id="pv-body" style="flex:1;overflow:auto;background:#e9e8e3;padding:10px;min-height:0"></div>
+    </div>
     <div id="pv-pie" style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid #e5e3dc;flex-wrap:wrap;justify-content:flex-end"></div>
   </div>
 </div>
-<style>.pv-tab{background:#f1efe8;border:1px solid #d3d1c7;border-bottom:none;border-radius:8px 8px 0 0;padding:8px 14px;font-size:13px;cursor:pointer;color:#444}.pv-tab.act{background:#185FA5;color:#fff;border-color:#185FA5;font-weight:600}.pv-btn{border:1px solid #d3d1c7;background:#fff;border-radius:8px;padding:9px 14px;font-size:13px;cursor:pointer;font-weight:500}.pv-btn.pri{background:#185FA5;color:#fff;border-color:#185FA5}.pv-btn.wa{background:#25D366;color:#fff;border-color:#25D366}</style>
+<style>.pv-tab{background:#f1efe8;border:1px solid #d3d1c7;border-bottom:none;border-radius:8px 8px 0 0;padding:8px 14px;font-size:13px;cursor:pointer;color:#444}.pv-tab.act{background:#185FA5;color:#fff;border-color:#185FA5;font-weight:600}.pv-main{flex:1;display:flex;flex-direction:row;min-height:0;overflow:hidden}#pv-opc{flex:0 0 250px;overflow:auto;padding:10px 12px;border-right:1px solid #e5e3dc;background:#fafaf8;font-size:13px}#pv-opc:empty{display:none}.pv-fila{display:flex;align-items:center;padding:6px 0;border-top:1px solid #eee;gap:8px}.pv-fila label{display:flex;align-items:center;gap:6px;cursor:pointer}.pv-fila input{width:auto}@media(max-width:760px){.pv-main{flex-direction:column}#pv-opc{flex:0 0 auto;max-height:34%;border-right:none;border-bottom:1px solid #e5e3dc}}.pv-btn{border:1px solid #d3d1c7;background:#fff;border-radius:8px;padding:9px 14px;font-size:13px;cursor:pointer;font-weight:500}.pv-btn.pri{background:#185FA5;color:#fff;border-color:#185FA5}.pv-btn.wa{background:#25D366;color:#fff;border-color:#25D366}</style>
 <div id="modal-imagen" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:none;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:16px;padding:1.5rem;max-width:340px;width:90%;margin:auto;position:relative;top:50%;transform:translateY(-50%)">
     <div style="font-size:15px;font-weight:600;color:#1a1a18;margin-bottom:1rem">Compartir imagen</div>
@@ -438,6 +441,36 @@ function trRate(tr,t){return tr.tipo==='otro'?(parseFloat(tr.precio)||0):tr.tipo
 function trNombreOtro(tr){return (tr.concepto&&String(tr.concepto).trim())||'Otro concepto';}
 function trLblH(tr){return tr.tipo==='otro'?'h '+trNombreOtro(tr):tr.tipo==='nocturna'?'h extras nocturnas':tr.tipo==='festiva'?'h extras festivas':tr.tipo==='normal_fest'?'h normales festivo':'h extras normales';}
 function escHtmlT(x){return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+
+// El campo "Trabajo" se guarda con formato (HTML). En PDF/WhatsApp/Email hay que pasarlo a texto limpio.
+function trabajoATexto(html){
+  html=String(html==null?'':html);
+  if(!/<[a-zA-Z!\/]/.test(html)) return html;
+  var raiz=document.createElement('div');raiz.innerHTML=html;
+  var BLOQUE={DIV:1,P:1,LI:1,UL:1,OL:1,TR:1,TABLE:1,H1:1,H2:1,H3:1,H4:1,H5:1,H6:1,BR:1,BLOCKQUOTE:1};
+  var out='';
+  function nl(){if(out&&out.slice(-1)!=='\n') out+='\n';}
+  function sp(){if(out&&!/[\s]$/.test(out)) out+=' ';}
+  function rec(n){
+    if(n.nodeType===3){out+=n.nodeValue.replace(/\s+/g,' ');return;}
+    if(n.nodeType!==1) return;
+    var tag=n.tagName;
+    if(tag==='SCRIPT'||tag==='STYLE') return;
+    if(tag==='BR'){out+='\n';return;}
+    var b=!!BLOQUE[tag];
+    if(b) nl(); else sp();
+    for(var c=n.firstChild;c;c=c.nextSibling) rec(c);
+    if(b) nl(); else sp();
+  }
+  rec(raiz);
+  return out.split('\n').map(function(l){return l.replace(/[ \t ]+/g,' ').trim();}).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+// jsPDF (fuente estándar) no dibuja emojis ni algunos símbolos: se cambian o se quitan para que no salgan caracteres raros.
+function textoParaPdf(t){
+  return String(t).replace(/[→➔➜]/g,'->').replace(/[–—]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"')
+    .replace(/[^\x09\x0A\x20-\x7E -ÿ€]/g,'').replace(/[ \t]{2,}/g,' ');
+}
 
 // ===== CALCULAR IMPORTE =====
 function calcImporte(p){
@@ -1272,7 +1305,7 @@ function buildTextoResumenDia(p,conImp,F){
   var sep='-------------------';
   var L=['PARTE DIARIO - '+p.fecha.split('-').reverse().join('.')+' ('+p.dia+')','Trabajador: '+p.nombre,'Lugar: '+(p.lugar||'-')];
   if(fFlag(F,'horario')) L.push('Horario: '+(p.hinicio||'')+(p.hfin?' - '+p.hfin:'')+' | '+p.horas+'h');
-  if(p.trabajo){L.push('');L.push('Trabajo:');L.push(p.trabajo);}
+  if(p.trabajo){L.push('');L.push('Trabajo:');L.push(trabajoATexto(p.trabajo));}
   if(conImp){
     var _lin=[];
     var _l;
@@ -1306,7 +1339,6 @@ function compartirDiaPorId(id,tipo,F){
   if(!p){alert('Parte no encontrado');return;}
   var conImp=document.getElementById('chk-importes-lista')?.checked!==false;
   // Con importes activado, antes de compartir se abre la ventana para elegir qué mostrar.
-  if(conImp&&!F){pedirOpcionesDia(p,function(F2){compartirDiaPorId(id,tipo,F2);});return;}
   abrirPreviewDia(p,conImp,F,tipo);
 }
 
@@ -1322,8 +1354,9 @@ function exportDiaPDFPorParte(p,conImp,F,soloDoc){
   doc.setTextColor(40);doc.setFontSize(10);var y=36;
   doc.setFont(undefined,'bold');doc.text('Lugar:',14,y);doc.setFont(undefined,'normal');doc.text(p.lugar||'-',45,y);y+=7;
   if(fFlag(F,'horario')){doc.setFont(undefined,'bold');doc.text('Horario:',14,y);doc.setFont(undefined,'normal');doc.text((p.hinicio||'')+(p.hfin?' - '+p.hfin:'')+' ('+p.horas+'h)',45,y);y+=7;}
-  if(p.trabajo){doc.setFont(undefined,'bold');doc.text('Trabajo:',14,y);y+=5;doc.setFont(undefined,'normal');doc.setFontSize(9);var lines=doc.splitTextToSize(p.trabajo,182);doc.text(lines,14,y);y+=lines.length*5+4;}
+  if(p.trabajo){doc.setFont(undefined,'bold');doc.text('Trabajo:',14,y);y+=5;doc.setFont(undefined,'normal');doc.setFontSize(9);var lines=doc.splitTextToSize(textoParaPdf(trabajoATexto(p.trabajo)),182);lines.forEach(function(ln){if(y>280){doc.addPage();y=20;}doc.text(ln,14,y);y+=4.6;});y+=4;}
   if(conImp){
+    if(y>235){doc.addPage();y=20;}
     y+=4;doc.setDrawColor(200);doc.line(14,y,196,y);y+=6;
     doc.setFontSize(11);doc.setFont(undefined,'bold');doc.setTextColor(24,95,165);doc.text('LIQUIDACION DEL DIA',14,y);y+=8;
     doc.setTextColor(40);doc.setFont(undefined,'normal');doc.setFontSize(10);
@@ -1442,15 +1475,80 @@ function pvCargaPdfjs(){
   });
   return _pdfjsP;
 }
+function pvFGuardado(p){
+  var g=_opcCompCargar();
+  var F={ver:{},precio:{}};
+  conceptosDeParte(p).forEach(function(k){
+    F.ver[k]=!(g.ver&&g.ver[k]===false);
+    F.precio[k]=!(g.precio&&g.precio[k]===false);
+  });
+  ['horario','total'].forEach(function(k){F[k]=!(g.flags&&g.flags[k]===false);});
+  return F;
+}
 function abrirPreviewDia(p,conImp,F,tab){
   if(conImp===undefined) conImp=true;
-  _pv={p:p,conImp:conImp,F:F,cache:{},tok:0,tab:null};
+  if(conImp&&!F) F=pvFGuardado(p);
+  _pv={p:p,conImp:conImp,F:F,cache:{},tok:0,tab:null,conceptos:conImp?conceptosDeParte(p):[]};
+  pvPintaOpciones();
   document.getElementById('modal-preview').style.display='flex';
   pvTab(tab||'pdf');
+}
+function pvPintaOpciones(){
+  var cont=document.getElementById('pv-opc');
+  if(!_pv||!_pv.conImp){cont.innerHTML='';return;}
+  var F=_pv.F,h='<div style="font-weight:600;margin-bottom:6px">⚙ Qué mostrar</div>'
+   +'<div style="font-size:11px;color:#777;margin-bottom:8px">Solo afecta a lo que ves y compartes, no a los datos guardados.</div>';
+  if(_pv.conceptos.length){
+    h+='<div style="display:flex;font-size:10px;font-weight:600;color:#888780;text-transform:uppercase"><span style="flex:1">Concepto</span><span style="width:50px;text-align:center">Precio</span></div>';
+    _pv.conceptos.forEach(function(k){
+      var ver=F.ver[k]!==false,pre=F.precio[k]!==false;
+      h+='<div class="pv-fila"><label style="flex:1"><input type="checkbox" id="pv-ver-'+k+'" '+(ver?'checked':'')+' onchange="pvOpcCambio()"> '+(CONCEPTOS_COMP[k]||k)+'</label>'
+       +'<span style="width:50px;text-align:center"><input type="checkbox" id="pv-pre-'+k+'" '+(pre&&ver?'checked':'')+' '+(ver?'':'disabled')+' onchange="pvOpcCambio()"></span></div>';
+    });
+  }
+  h+='<div style="font-size:10px;font-weight:600;color:#888780;text-transform:uppercase;margin-top:8px">Totales</div>';
+  [['horario','Horario (entrada y salida)'],['total','Total del día']].forEach(function(e){
+    h+='<div class="pv-fila"><label><input type="checkbox" id="pv-fl-'+e[0]+'" '+(F[e[0]]!==false?'checked':'')+' onchange="pvOpcCambio()"> '+e[1]+'</label></div>';
+  });
+  h+='<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="pv-btn" style="padding:6px 10px;font-size:12px" onclick="pvOpcTodo(false)">Ocultar precios</button><button class="pv-btn" style="padding:6px 10px;font-size:12px" onclick="pvOpcTodo(true)">Mostrar todo</button></div>';
+  cont.innerHTML=h;
+}
+function pvOpcTodo(todo){
+  if(!_pv) return;
+  _pv.conceptos.forEach(function(k){
+    var v=document.getElementById('pv-ver-'+k),pr=document.getElementById('pv-pre-'+k);
+    if(todo){if(v)v.checked=true;if(pr){pr.disabled=false;pr.checked=true;}}
+    else{if(pr&&!pr.disabled)pr.checked=false;}
+  });
+  if(todo)['horario','total'].forEach(function(k){var f=document.getElementById('pv-fl-'+k);if(f)f.checked=true;});
+  pvOpcCambio();
+}
+var _pvTimer=null;
+function pvOpcCambio(){
+  if(!_pv) return;
+  var F={ver:{},precio:{}},guardar={ver:{},precio:{},flags:{}};
+  _pv.conceptos.forEach(function(k){
+    var v=document.getElementById('pv-ver-'+k),pr=document.getElementById('pv-pre-'+k);
+    var ver=v?v.checked:true;
+    if(pr){pr.disabled=!ver;if(!ver)pr.checked=false;}
+    F.ver[k]=ver;F.precio[k]=pr?(ver&&pr.checked):true;
+    guardar.ver[k]=F.ver[k];guardar.precio[k]=pr?(pr.checked||!ver?pr.checked:false):true;
+  });
+  ['horario','total'].forEach(function(k){var f=document.getElementById('pv-fl-'+k);F[k]=f?f.checked:true;guardar.flags[k]=F[k];});
+  try{
+    var prev=_opcCompCargar();
+    ['ver','precio','flags'].forEach(function(g){prev[g]=prev[g]||{};Object.keys(guardar[g]).forEach(function(k){prev[g][k]=guardar[g][k];});});
+    localStorage.setItem('pd_filtro_compartir',JSON.stringify(prev));
+  }catch(e){}
+  _pv.F=F;_pv.cache={};
+  clearTimeout(_pvTimer);
+  _pvTimer=setTimeout(function(){if(_pv)pvTab(_pv.tab);},250);
 }
 function cerrarPreview(){
   document.getElementById('modal-preview').style.display='none';
   document.getElementById('pv-body').innerHTML='';
+  document.getElementById('pv-opc').innerHTML='';
+  clearTimeout(_pvTimer);
   _pv=null;
 }
 function pvNombre(ext){return 'Parte_'+_pv.p.fecha+'_FRAN.'+ext;}
@@ -1459,7 +1557,6 @@ function pvTexto(){return buildTextoResumenDia(_pv.p,_pv.conImp,_pv.F);}
 function pvBtn(txt,cls,fn){return '<button class="pv-btn '+cls+'" onclick="'+fn+'">'+txt+'</button>';}
 function pvPie(t){
   var h='';
-  if(_pv.conImp) h+=pvBtn('⚙ Qué mostrar','','pvCambiarOpciones()');
   if(t==='pdf') h+=pvBtn('⬇ Descargar PDF','pri','pvDescargaPdf()');
   if(t==='img') h+=pvBtn('📱 Compartir','wa','pvImgAccion(\'wa\')')+pvBtn('⬇ Guardar imagen','pri','pvImgAccion(\'guardar\')');
   if(t==='wa') h+=pvBtn('📱 Enviar por WhatsApp','wa','pvEnviaWA()');
@@ -1540,12 +1637,6 @@ function pvImgAccion(tipo){
 }
 function pvEnviaWA(){if(!_pv) return;window.open('https://wa.me/?text='+encodeURIComponent(pvTexto()),'_blank');}
 function pvEnviaEmail(){if(!_pv) return;window.location.href='mailto:?subject='+encodeURIComponent(pvAsunto())+'&body='+encodeURIComponent(pvTexto());}
-function pvCambiarOpciones(){
-  if(!_pv) return;
-  var p=_pv.p,conImp=_pv.conImp,tab=_pv.tab;
-  document.getElementById('modal-preview').style.display='none';
-  pedirOpcionesDia(p,function(F2){abrirPreviewDia(p,conImp,F2,tab);});
-}
 
 // ===== BACKUP / RESTAURAR =====
 function exportBackup(){
@@ -2128,8 +2219,7 @@ function capturarSeccionYMostrarModal(el, nombre, ocultar){
 function getConImpNuevo(){return document.getElementById('chk-importes-nuevo')?.checked!==false;}
 // Con "Con importes" activado se abre antes la ventana de qué mostrar; sin importes se comparte directamente como siempre.
 function _conOpcionesDia(p,F,cb){
-  if(F||!getConImpNuevo()){cb(F);return;}
-  pedirOpcionesDia(p,cb);
+  cb(F);
 }
 function compartirDia(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){abrirPreviewDia(p,getConImpNuevo(),F2,'wa');});}
 function compartirDiaEmail(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){abrirPreviewDia(p,getConImpNuevo(),F2,'email');});}
