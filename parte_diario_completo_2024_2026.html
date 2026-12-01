@@ -98,7 +98,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <h1>&#x1F4C5; Parte Diario de Trabajo &mdash; FRAN (CH&Oacute;FER)</h1>
 <div class="sub">
   <span>Talleres Montiel S.L. &middot; 2024&ndash;2026 &middot; <strong id="total-count">500</strong> partes</span>
-  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261201-lista2</span>
+  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261201-lista3</span>
   <span id="nube-estado" style="font-size:11px;font-weight:600"></span>
   <button onclick="exportBackup()">&#x2B07; Backup JSON</button>
   <button class="ghost" onclick="document.getElementById('imp-file').click()">&#x2B06; Importar JSON</button>
@@ -332,6 +332,23 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 </div>
 
 <!-- MODAL COMPARTIR IMAGEN -->
+<div id="modal-preview" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:14px;width:min(760px,96vw);height:min(92vh,900px);display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid #e5e3dc;flex-wrap:wrap">
+      <div style="font-size:14px;font-weight:600;color:#1a1a18;margin-right:auto">Vista previa del parte</div>
+      <button onclick="cerrarPreview()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888780">&#x2715;</button>
+    </div>
+    <div id="pv-tabs" style="display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid #e5e3dc">
+      <button id="pv-t-pdf" onclick="pvTab('pdf')" class="pv-tab">&#x1F4C4; PDF</button>
+      <button id="pv-t-img" onclick="pvTab('img')" class="pv-tab">&#x1F4F7; Imagen</button>
+      <button id="pv-t-wa" onclick="pvTab('wa')" class="pv-tab">&#x1F4F1; WhatsApp</button>
+      <button id="pv-t-email" onclick="pvTab('email')" class="pv-tab">&#x2709; Email</button>
+    </div>
+    <div id="pv-body" style="flex:1;overflow:auto;background:#e9e8e3;padding:10px"></div>
+    <div id="pv-pie" style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid #e5e3dc;flex-wrap:wrap;justify-content:flex-end"></div>
+  </div>
+</div>
+<style>.pv-tab{background:#f1efe8;border:1px solid #d3d1c7;border-bottom:none;border-radius:8px 8px 0 0;padding:8px 14px;font-size:13px;cursor:pointer;color:#444}.pv-tab.act{background:#185FA5;color:#fff;border-color:#185FA5;font-weight:600}.pv-btn{border:1px solid #d3d1c7;background:#fff;border-radius:8px;padding:9px 14px;font-size:13px;cursor:pointer;font-weight:500}.pv-btn.pri{background:#185FA5;color:#fff;border-color:#185FA5}.pv-btn.wa{background:#25D366;color:#fff;border-color:#25D366}</style>
 <div id="modal-imagen" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:none;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:16px;padding:1.5rem;max-width:340px;width:90%;margin:auto;position:relative;top:50%;transform:translateY(-50%)">
     <div style="font-size:15px;font-weight:600;color:#1a1a18;margin-bottom:1rem">Compartir imagen</div>
@@ -1290,19 +1307,10 @@ function compartirDiaPorId(id,tipo,F){
   var conImp=document.getElementById('chk-importes-lista')?.checked!==false;
   // Con importes activado, antes de compartir se abre la ventana para elegir qué mostrar.
   if(conImp&&!F){pedirOpcionesDia(p,function(F2){compartirDiaPorId(id,tipo,F2);});return;}
-  if(tipo==='wa'){
-    window.open('https://wa.me/?text='+encodeURIComponent(buildTextoResumenDia(p,conImp,F)),'_blank');
-  } else if(tipo==='email'){
-    var asunto='Parte diario '+p.fecha.split('-').reverse().join('.')+' - '+p.nombre;
-    window.location.href='mailto:?subject='+encodeURIComponent(asunto)+'&body='+encodeURIComponent(buildTextoResumenDia(p,conImp,F));
-  } else if(tipo==='pdf'){
-    exportDiaPDFPorParte(p,conImp,F);
-  } else if(tipo==='img'){
-    exportDiaImagenPorId(id,conImp,undefined,F);
-  }
+  abrirPreviewDia(p,conImp,F,tipo);
 }
 
-function exportDiaPDFPorParte(p,conImp,F){
+function exportDiaPDFPorParte(p,conImp,F,soloDoc){
   if(conImp===undefined) conImp=true;
   var imp=calcImporte(p);var t=imp.t||getT(p.fecha.slice(0,7));
   var jsPDF=window.jspdf.jsPDF;
@@ -1345,10 +1353,11 @@ function exportDiaPDFPorParte(p,conImp,F){
       doc.text('TOTAL DIA: '+fmt2(imp.total)+' EUR',196,y,{align:'right'});
     }
   }
+  if(soloDoc) return doc;
   doc.save('Parte_'+p.fecha+'_FRAN.pdf');
 }
 
-function exportDiaImagenPorId(id,conImp,parteDirecto,F){
+function exportDiaImagenPorId(id,conImp,parteDirecto,F,cb){
   if(conImp===undefined) conImp=true;
   var p=parteDirecto||partes.find(function(x){return x.id===id;});
   if(!p){alert('Parte no encontrado');return;}
@@ -1395,16 +1404,147 @@ function exportDiaImagenPorId(id,conImp,parteDirecto,F){
   div.innerHTML=content;
   document.body.appendChild(div);
   var doCapture=function(){
-    capturarYMostrarModal(div,'Parte_'+p.fecha+'_FRAN.png');
+    if(cb){
+      html2canvas(div,{backgroundColor:'#fff',scale:2,useCORS:true,logging:false}).then(function(canvas){
+        if(div.parentNode) document.body.removeChild(div);
+        cb(canvas);
+      }).catch(function(){
+        if(div.parentNode) document.body.removeChild(div);
+        cb(null);
+      });
+    } else capturarYMostrarModal(div,'Parte_'+p.fecha+'_FRAN.png');
   };
   if(window.html2canvas){doCapture();}
   else{
     var s=document.createElement('script');
     s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
     s.onload=doCapture;
-    s.onerror=function(){document.body.removeChild(div);alert('No se pudo cargar la libreria.');};
+    s.onerror=function(){if(div.parentNode)document.body.removeChild(div);if(cb){cb(null);}else alert('No se pudo cargar la libreria.');};
     document.head.appendChild(s);
   }
+}
+
+
+// ===== VISTA PREVIA DEL PARTE (PDF / Imagen / WhatsApp / Email) =====
+var _pv=null;
+var _pdfjsP=null;
+function pvCargaPdfjs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(_pdfjsP) return _pdfjsP;
+  _pdfjsP=new Promise(function(ok,ko){
+    var sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    sc.onload=function(){
+      try{window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok(window.pdfjsLib);}catch(e){ko(e);}
+    };
+    sc.onerror=function(){_pdfjsP=null;ko(new Error('pdfjs'));};
+    document.head.appendChild(sc);
+  });
+  return _pdfjsP;
+}
+function abrirPreviewDia(p,conImp,F,tab){
+  if(conImp===undefined) conImp=true;
+  _pv={p:p,conImp:conImp,F:F,cache:{},tok:0,tab:null};
+  document.getElementById('modal-preview').style.display='flex';
+  pvTab(tab||'pdf');
+}
+function cerrarPreview(){
+  document.getElementById('modal-preview').style.display='none';
+  document.getElementById('pv-body').innerHTML='';
+  _pv=null;
+}
+function pvNombre(ext){return 'Parte_'+_pv.p.fecha+'_FRAN.'+ext;}
+function pvAsunto(){return 'Parte diario '+_pv.p.fecha.split('-').reverse().join('.')+' - '+_pv.p.nombre;}
+function pvTexto(){return buildTextoResumenDia(_pv.p,_pv.conImp,_pv.F);}
+function pvBtn(txt,cls,fn){return '<button class="pv-btn '+cls+'" onclick="'+fn+'">'+txt+'</button>';}
+function pvPie(t){
+  var h='';
+  if(_pv.conImp) h+=pvBtn('⚙ Qué mostrar','','pvCambiarOpciones()');
+  if(t==='pdf') h+=pvBtn('⬇ Descargar PDF','pri','pvDescargaPdf()');
+  if(t==='img') h+=pvBtn('📱 Compartir','wa','pvImgAccion(\'wa\')')+pvBtn('⬇ Guardar imagen','pri','pvImgAccion(\'guardar\')');
+  if(t==='wa') h+=pvBtn('📱 Enviar por WhatsApp','wa','pvEnviaWA()');
+  if(t==='email') h+=pvBtn('✉ Abrir correo','pri','pvEnviaEmail()');
+  h+=pvBtn('Cerrar','','cerrarPreview()');
+  document.getElementById('pv-pie').innerHTML=h;
+}
+function pvTab(t){
+  if(!_pv) return;
+  _pv.tab=t;var tok=++_pv.tok;
+  ['pdf','img','wa','email'].forEach(function(k){var b=document.getElementById('pv-t-'+k);if(b)b.classList.toggle('act',k===t);});
+  pvPie(t);
+  var body=document.getElementById('pv-body');
+  body.innerHTML='<div style="text-align:center;color:#666;padding:2rem;font-size:13px">Preparando vista previa…</div>';
+  if(t==='pdf') pvMuestraPdf(tok);
+  else if(t==='img') pvMuestraImg(tok);
+  else pvMuestraTexto(t,tok);
+}
+function pvError(tok,msg){
+  if(!_pv||tok!==_pv.tok) return;
+  document.getElementById('pv-body').innerHTML='<div style="text-align:center;color:#A32D2D;padding:2rem;font-size:13px">'+msg+'</div>';
+}
+function pvDocPdf(){
+  if(!_pv.cache.doc) _pv.cache.doc=exportDiaPDFPorParte(_pv.p,_pv.conImp,_pv.F,true);
+  return _pv.cache.doc;
+}
+function pvMuestraPdf(tok){
+  var doc;
+  try{doc=pvDocPdf();}catch(e){pvError(tok,'No se ha podido preparar el PDF.');return;}
+  var body=document.getElementById('pv-body');
+  pvCargaPdfjs().then(function(lib){
+    var data=new Uint8Array(doc.output('arraybuffer'));
+    return lib.getDocument({data:data}).promise;
+  }).then(function(pdf){
+    if(!_pv||tok!==_pv.tok) return;
+    body.innerHTML='';
+    var ancho=Math.max(260,body.clientWidth-20);
+    var chain=Promise.resolve();
+    for(var n=1;n<=pdf.numPages;n++){(function(n){chain=chain.then(function(){return pdf.getPage(n).then(function(pg){
+      if(!_pv||tok!==_pv.tok) return;
+      var v1=pg.getViewport({scale:1});
+      var esc=ancho/v1.width;var dpr=Math.min(window.devicePixelRatio||1,2);
+      var vp=pg.getViewport({scale:esc*dpr});
+      var cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+      cv.style.cssText='width:100%;display:block;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)';
+      body.appendChild(cv);
+      return pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    });});})(n);}
+    return chain;
+  }).catch(function(){
+    if(!_pv||tok!==_pv.tok) return;
+    try{
+      var url=doc.output('bloburl');
+      body.innerHTML='<iframe src="'+url+'" style="width:100%;height:100%;min-height:70vh;border:0;background:#fff"></iframe><div style="font-size:12px;color:#666;padding:6px;text-align:center">Si no ves el PDF aquí, pulsa "Descargar PDF" para abrirlo.</div>';
+    }catch(e){pvError(tok,'No se pudo mostrar la vista previa del PDF. Puedes descargarlo igualmente con el botón.');}
+  });
+}
+function pvMuestraImg(tok){
+  var mostrar=function(cv){
+    if(!_pv||tok!==_pv.tok) return;
+    if(!cv){pvError(tok,'No se ha podido generar la imagen (comprueba la conexión).');return;}
+    document.getElementById('pv-body').innerHTML='<img alt="Vista previa" src="'+cv.toDataURL('image/png')+'" style="width:100%;max-width:640px;display:block;margin:0 auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)">';
+  };
+  if(_pv.cache.canvas){mostrar(_pv.cache.canvas);return;}
+  exportDiaImagenPorId(_pv.p.id,_pv.conImp,_pv.p,_pv.F,function(cv){if(_pv&&cv) _pv.cache.canvas=cv;mostrar(cv);});
+}
+function pvMuestraTexto(t,tok){
+  var txt=pvTexto();
+  var cab=t==='email'?'<div style="font-size:12px;color:#444;margin-bottom:8px"><strong>Asunto:</strong> '+escHtmlT(pvAsunto())+'</div>':'';
+  var estilo=t==='wa'?'background:#dcf8c6;border-radius:10px;padding:10px 12px;max-width:520px;margin:0 auto':'background:#fff;border-radius:8px;padding:12px 14px;max-width:560px;margin:0 auto';
+  document.getElementById('pv-body').innerHTML='<div style="'+estilo+';box-shadow:0 1px 3px rgba(0,0,0,.2)">'+cab+'<div style="white-space:pre-wrap;font-size:13px;line-height:1.5;color:#1a1a18;font-family:system-ui,sans-serif">'+escHtmlT(txt)+'</div></div>';
+}
+function pvDescargaPdf(){if(!_pv) return;try{pvDocPdf().save(pvNombre('pdf'));}catch(e){alert('No se pudo generar el PDF.');}}
+function pvImgAccion(tipo){
+  if(!_pv||!_pv.cache.canvas){alert('La imagen todavía se está preparando.');return;}
+  _imagenCanvas=_pv.cache.canvas;_imagenNombre=pvNombre('png');
+  accionImagen(tipo);
+}
+function pvEnviaWA(){if(!_pv) return;window.open('https://wa.me/?text='+encodeURIComponent(pvTexto()),'_blank');}
+function pvEnviaEmail(){if(!_pv) return;window.location.href='mailto:?subject='+encodeURIComponent(pvAsunto())+'&body='+encodeURIComponent(pvTexto());}
+function pvCambiarOpciones(){
+  if(!_pv) return;
+  var p=_pv.p,conImp=_pv.conImp,tab=_pv.tab;
+  document.getElementById('modal-preview').style.display='none';
+  pedirOpcionesDia(p,function(F2){abrirPreviewDia(p,conImp,F2,tab);});
 }
 
 // ===== BACKUP / RESTAURAR =====
@@ -1991,10 +2131,10 @@ function _conOpcionesDia(p,F,cb){
   if(F||!getConImpNuevo()){cb(F);return;}
   pedirOpcionesDia(p,cb);
 }
-function compartirDia(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){window.open('https://wa.me/?text='+encodeURIComponent(buildTextoResumenDia(p,getConImpNuevo(),F2)),'_blank');});}
-function compartirDiaEmail(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){var conImp=getConImpNuevo();var asunto='Parte diario '+p.fecha.split('-').reverse().join('.')+' - '+p.nombre;window.location.href='mailto:?subject='+encodeURIComponent(asunto)+'&body='+encodeURIComponent(buildTextoResumenDia(p,conImp,F2));});}
-function exportDiaPDFFormulario(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){exportDiaPDFPorParte(p,getConImpNuevo(),F2);});}
-function exportDiaImagenFormulario(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){exportDiaImagenPorId(p.id,getConImpNuevo(),p,F2);});}
+function compartirDia(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){abrirPreviewDia(p,getConImpNuevo(),F2,'wa');});}
+function compartirDiaEmail(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){abrirPreviewDia(p,getConImpNuevo(),F2,'email');});}
+function exportDiaPDFFormulario(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){abrirPreviewDia(p,getConImpNuevo(),F2,'pdf');});}
+function exportDiaImagenFormulario(F){var p=buildParteObj();_conOpcionesDia(p,F,function(F2){abrirPreviewDia(p,getConImpNuevo(),F2,'img');});}
 
 // ── BARRA DE FORMATO RICH TEXT ───────────────────────────
 function fmtApply(id, cmd){
