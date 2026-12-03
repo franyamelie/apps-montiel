@@ -98,7 +98,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <h1>&#x1F4C5; Parte Diario de Trabajo &mdash; FRAN (CH&Oacute;FER)</h1>
 <div class="sub">
   <span>Talleres Montiel S.L. &middot; 2024&ndash;2026 &middot; <strong id="total-count">500</strong> partes</span>
-  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261203-vp1</span>
+  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261203-vp2</span>
   <span id="nube-estado" style="font-size:11px;font-weight:600"></span>
   <button onclick="exportBackup()">&#x2B07; Backup JSON</button>
   <button class="ghost" onclick="vpBackup()">Vista previa</button>
@@ -271,6 +271,8 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
         <input type="date" id="rango-desde" style="width:auto" onchange="renderMensual()">
         <label style="font-size:12px;color:#5f5e5a">Hasta</label>
         <input type="date" id="rango-hasta" style="width:auto" onchange="renderMensual()">
+        <button class="btn btn-ghost" style="font-size:12px" onclick="cicloRango(0)">Ciclo actual 26&rarr;25</button>
+        <button class="btn btn-ghost" style="font-size:12px" onclick="cicloRango(-1)">Ciclo anterior 26&rarr;25</button>
       </div>
       <div style="display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap">
         <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:#5f5e5a;cursor:pointer">
@@ -933,6 +935,18 @@ function buildSelMes(){
   var s=document.getElementById('sel-mes');var prev=s.value;
   s.innerHTML=meses.map(function(m){var p=m.split('-').map(Number);return '<option value="'+m+'">'+MESES_N[p[1]-1]+' '+p[0]+'</option>';}).join('');
   if(prev&&meses.includes(prev))s.value=prev;else if(meses.length)s.value=meses[meses.length-1];
+}
+// Ciclo de nómina 26 -> 25: desplazamiento 0 = el actual, -1 = el anterior
+function cicloRango(desp){
+  var hoy=new Date();
+  var y=hoy.getFullYear(),m=hoy.getMonth();      // mes del día 25 que cierra el ciclo
+  if(hoy.getDate()>=26) m+=1;
+  m+=(desp||0);
+  var fin=new Date(y,m,25),ini=new Date(y,m-1,26);
+  var f=function(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  document.getElementById('rango-desde').value=f(ini);
+  document.getElementById('rango-hasta').value=f(fin);
+  renderMensual();
 }
 function onModoChange(){
   var modo=gs('modo-mes');
