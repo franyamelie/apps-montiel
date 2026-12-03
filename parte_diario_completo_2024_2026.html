@@ -98,9 +98,10 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <h1>&#x1F4C5; Parte Diario de Trabajo &mdash; FRAN (CH&Oacute;FER)</h1>
 <div class="sub">
   <span>Talleres Montiel S.L. &middot; 2024&ndash;2026 &middot; <strong id="total-count">500</strong> partes</span>
-  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261201-lista4</span>
+  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261203-vp1</span>
   <span id="nube-estado" style="font-size:11px;font-weight:600"></span>
   <button onclick="exportBackup()">&#x2B07; Backup JSON</button>
+  <button class="ghost" onclick="vpBackup()">Vista previa</button>
   <button class="ghost" onclick="document.getElementById('imp-file').click()">&#x2B06; Importar JSON</button>
   <button class="ghost" onclick="mostrarAyudaSync()">&#x1F4F6; Sincronizar</button>
   <input type="file" id="imp-file" accept=".json" style="display:none" onchange="importBackup(event)">
@@ -229,6 +230,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
     </label>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="btn-cancelar" class="btn btn-ghost" onclick="cancelarEdicion()" style="display:none;border-color:#E24B4A;color:#A32D2D">Cancelar</button>
+      <button class="btn btn-ghost" style="border-color:#185FA5;color:#185FA5;font-weight:700" onclick="exportDiaPDFFormulario()">Vista previa</button>
       <button class="btn btn-ghost" style="background:#25D366;color:#fff;border-color:#25D366" onclick="compartirDia()">WhatsApp</button>
       <button class="btn btn-ghost" onclick="compartirDiaEmail()">Email</button>
       <button class="btn btn-ghost" onclick="exportDiaPDFFormulario()">PDF del dia</button>
@@ -335,7 +337,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <div id="modal-preview" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:14px;width:min(1000px,97vw);height:min(94vh,940px);display:flex;flex-direction:column;overflow:hidden">
     <div style="display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid #e5e3dc;flex-wrap:wrap">
-      <div style="font-size:14px;font-weight:600;color:#1a1a18;margin-right:auto">Vista previa del parte</div>
+      <div style="font-size:14px;font-weight:600;color:#1a1a18;margin-right:auto"><span id="pv-titulo">Vista previa</span></div>
       <button onclick="cerrarPreview()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888780">&#x2715;</button>
     </div>
     <div id="pv-tabs" style="display:flex;gap:4px;padding:8px 12px 0;border-bottom:1px solid #e5e3dc">
@@ -354,7 +356,8 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <style>.pv-tab{background:#f1efe8;border:1px solid #d3d1c7;border-bottom:none;border-radius:8px 8px 0 0;padding:8px 14px;font-size:13px;cursor:pointer;color:#444}.pv-tab.act{background:#185FA5;color:#fff;border-color:#185FA5;font-weight:600}.pv-main{flex:1;display:flex;flex-direction:row;min-height:0;overflow:hidden}#pv-opc{flex:0 0 250px;overflow:auto;padding:10px 12px;border-right:1px solid #e5e3dc;background:#fafaf8;font-size:13px}#pv-opc:empty{display:none}.pv-fila{display:flex;align-items:center;padding:6px 0;border-top:1px solid #eee;gap:8px}.pv-fila label{display:flex;align-items:center;gap:6px;cursor:pointer}.pv-fila input{width:auto}@media(max-width:760px){.pv-main{flex-direction:column}#pv-opc{flex:0 0 auto;max-height:34%;border-right:none;border-bottom:1px solid #e5e3dc}}.pv-btn{border:1px solid #d3d1c7;background:#fff;border-radius:8px;padding:9px 14px;font-size:13px;cursor:pointer;font-weight:500}.pv-btn.pri{background:#185FA5;color:#fff;border-color:#185FA5}.pv-btn.wa{background:#25D366;color:#fff;border-color:#25D366}</style>
 <div id="modal-imagen" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:none;align-items:center;justify-content:center">
   <div style="background:#fff;border-radius:16px;padding:1.5rem;max-width:340px;width:90%;margin:auto;position:relative;top:50%;transform:translateY(-50%)">
-    <div style="font-size:15px;font-weight:600;color:#1a1a18;margin-bottom:1rem">Compartir imagen</div>
+    <div style="font-size:15px;font-weight:600;color:#1a1a18;margin-bottom:.6rem">Vista previa</div>
+    <div id="mi-img" style="max-height:50vh;overflow:auto;margin-bottom:.8rem;background:#e9e8e3;border-radius:8px;padding:6px"></div>
     <div style="display:flex;flex-direction:column;gap:10px">
       <button onclick="accionImagen('wa')" style="background:#25D366;color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:10px;font-weight:500">
         <span style="font-size:20px">&#x1F4F1;</span> Compartir por WhatsApp
@@ -733,10 +736,12 @@ function mostrarRecordatorioBackup(){
     +'<div style="font-weight:800;font-size:1.05rem;color:#1e293b;margin-bottom:.3rem">Parte guardado</div>'
     +'<div style="font-size:.85rem;color:#64748b;margin-bottom:1.2rem">\u00bfQuieres hacer copia de seguridad ahora, por si acaso?</div>'
     +'<button id="rb-backup" style="width:100%;background:#185FA5;color:#fff;border:none;border-radius:8px;padding:.7rem;font-weight:700;font-size:.9rem;cursor:pointer;margin-bottom:.6rem">\u2B07 Backup JSON</button>'
+    +'<button id="rb-vp" style="width:100%;background:#fff;color:#185FA5;border:2px solid #185FA5;border-radius:8px;padding:.6rem;font-weight:700;font-size:.9rem;cursor:pointer;margin-bottom:.6rem">Vista previa</button>'
     +'<button id="rb-cerrar" style="width:100%;background:#f1f5f9;color:#64748b;border:none;border-radius:8px;padding:.7rem;font-size:.85rem;cursor:pointer">Ahora no</button>'
     +'</div>';
   document.body.appendChild(overlay);
   document.getElementById('rb-backup').onclick=function(){ exportBackup(); document.body.removeChild(overlay); };
+  document.getElementById('rb-vp').onclick=function(){ vpBackup(); };
   document.getElementById('rb-cerrar').onclick=function(){ document.body.removeChild(overlay); };
 }
 
@@ -836,6 +841,7 @@ function renderPartes(){
       +'<div style="text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end">'
       +(mostrarImp&&imp.total>0?'<div style="font-size:13px;font-weight:600;color:#185FA5">'+fmt2(imp.total)+' &euro;</div>':'')
       +'<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-top:2px">'
+      +'<button onclick="compartirDiaPorId('+p.id+',\'pdf\')" style="background:#185FA5;color:#fff;border:none;border-radius:5px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer">Vista previa</button>'
       +'<button onclick="compartirDiaPorId('+p.id+',\'wa\')" style="background:#25D366;color:#fff;border:none;border-radius:5px;padding:3px 7px;font-size:11px;cursor:pointer" title="WhatsApp">\uD83D\uDCF1</button>'
       +'<button onclick="compartirDiaPorId('+p.id+',\'email\')" style="background:none;border:1px solid #888;border-radius:5px;padding:3px 7px;font-size:11px;cursor:pointer" title="Email">\u2709</button>'
       +'<button onclick="compartirDiaPorId('+p.id+',\'pdf\')" style="background:none;border:1px solid #888;border-radius:5px;padding:3px 7px;font-size:11px;cursor:pointer" title="PDF">\uD83D\uDCC4</button>'
@@ -1015,10 +1021,11 @@ function renderMensual(){
     boxHTML+='<div class="importe-row" data-bx="total"><span style="font-size:15px;font-weight:700">TOTAL EXTRAS Y DIETAS</span><span class="importe-total">'+fmt2(totImpT)+' &euro;</span></div>';
   }
   boxHTML+='<div style="display:flex;gap:8px;margin-top:.75rem;flex-wrap:wrap">'
-    +'<button class="btn btn-primary" onclick="exportMensualPDF()" style="font-size:12px">\uD83D\uDCC4 PDF</button>'
-    +'<button class="btn btn-ghost" onclick="exportMensualImagen()" style="font-size:12px">\uD83D\uDCF7 Imagen</button>'
-    +'<button class="btn btn-ghost" onclick="compartirResumenWA()" style="font-size:12px">\uD83D\uDCF1 WhatsApp</button>'
-    +'<button class="btn btn-ghost" onclick="compartirResumenEmail()" style="font-size:12px">\u2709 Email</button>'
+    +'<button class="btn btn-primary" onclick="abrirPreviewResumen(\'pdf\')" style="font-size:12px;font-weight:700">Vista previa</button>'
+    +'<button class="btn btn-ghost" onclick="abrirPreviewResumen(\'pdf\')" style="font-size:12px">\uD83D\uDCC4 PDF</button>'
+    +'<button class="btn btn-ghost" onclick="abrirPreviewResumen(\'img\')" style="font-size:12px">\uD83D\uDCF7 Imagen</button>'
+    +'<button class="btn btn-ghost" onclick="abrirPreviewResumen(\'wa\')" style="font-size:12px">\uD83D\uDCF1 WhatsApp</button>'
+    +'<button class="btn btn-ghost" onclick="abrirPreviewResumen(\'email\')" style="font-size:12px">\u2709 Email</button>'
     +'</div>';
   var box=document.getElementById('box-importe');
   box.style.display=mostrarImp?'':'none';
@@ -1026,7 +1033,7 @@ function renderMensual(){
 }
 
 // ===== EXPORTAR PDF MENSUAL =====
-function exportMensualPDF(F){
+function exportMensualPDF(F,soloDoc){
   if(!_lastResumen){alert('Abre el Resumen primero');return;}
   if(!F){pedirOpcionesResumen(function(F2){exportMensualPDF(F2);});return;}
   var r=_lastResumen;
@@ -1082,6 +1089,7 @@ function exportMensualPDF(F){
       doc.text(r.esRango?('TOTAL EXTRAS Y DIETAS: '+fmt2(totImpT)+'E'):('TOTAL DEVENGADO: '+fmt2(totImpT+t0.sueldo+t0.guardia)+'E'),14,yy+2);
     }
   }
+  if(soloDoc) return doc;
   doc.save('Partes_'+r.titulo.replace(/[^a-zA-Z0-9]/g,'_')+'.pdf');
 }
 
@@ -1488,10 +1496,59 @@ function pvFGuardado(p){
 function abrirPreviewDia(p,conImp,F,tab){
   if(conImp===undefined) conImp=true;
   if(conImp&&!F) F=pvFGuardado(p);
-  _pv={p:p,conImp:conImp,F:F,cache:{},tok:0,tab:null,conceptos:conImp?conceptosDeParte(p):[]};
+  _pv={modo:'dia',p:p,conImp:conImp,F:F,cache:{},tok:0,tab:null,conceptos:conImp?conceptosDeParte(p):[],extras:[['horario','Horario (entrada y salida)'],['total','Total del día']]};
+  document.getElementById('pv-titulo').innerHTML='Vista previa <span style="font-weight:400;color:#888;font-size:12px">· Parte '+p.fecha.split('-').reverse().join('.')+'</span>';
   pvPintaOpciones();
   document.getElementById('modal-preview').style.display='flex';
   pvTab(tab||'pdf');
+}
+function pvFGuardadoMes(conceptos,extras){
+  var g=_opcCompCargar();var F={ver:{},precio:{}};
+  conceptos.forEach(function(k){F.ver[k]=!(g.ver&&g.ver[k]===false);F.precio[k]=!(g.precio&&g.precio[k]===false);});
+  extras.forEach(function(e){F[e[0]]=!(g.flags&&g.flags[e[0]]===false);});
+  return F;
+}
+function abrirPreviewResumen(tab){
+  var r=_lastResumen;if(!r){alert('Abre el Resumen primero');return;}
+  var c=[];
+  if(r.totD>0) c.push('dieta');
+  if(r.totHN>0) c.push('hnormal');
+  if(r.totHNo>0) c.push('hnocturna');
+  if(r.totHF>0) c.push('hfestiva');
+  if((r.totHNF||0)>0) c.push('hnf');
+  if(r.totVC>0) c.push('vcamion');
+  if(r.totVCo>0) c.push('vcoche');
+  if((r.otros||[]).length) c.push('otro');
+  var ex=[['impDia','Importes por día en la tabla'],['subtotal','Subtotal extras y dietas']];
+  if(!r.esRango){ex.push(['guardia','Guardia']);ex.push(['sueldo','Sueldo base']);}
+  ex.push(['total',r.esRango?'Total extras y dietas':'Total devengado']);
+  _pv={modo:'mes',p:null,conImp:true,F:pvFGuardadoMes(c,ex),cache:{},tok:0,tab:null,conceptos:c,extras:ex};
+  document.getElementById('pv-titulo').innerHTML='Vista previa <span style="font-weight:400;color:#888;font-size:12px">· Resumen '+escHtmlT(r.titulo)+'</span>';
+  pvPintaOpciones();
+  document.getElementById('modal-preview').style.display='flex';
+  pvTab(tab||'pdf');
+}
+// Vista previa de la copia de seguridad (ventana flotante sencilla)
+function vpBackup(){
+  var old=document.getElementById('pv-simple');if(old)old.remove();
+  var data={partes:partes,tarifasCustom:tarifasCustom,exported:new Date().toISOString(),version:3};
+  var json=JSON.stringify(data,null,2);
+  var fechas=partes.map(function(x){return x.fecha;}).filter(Boolean).sort();
+  var kb=Math.round(json.length/1024);
+  var ov=document.createElement('div');ov.id='pv-simple';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:10px';
+  ov.innerHTML='<div style="background:#fff;border-radius:14px;width:min(700px,97vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden">'
+   +'<div style="display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid #e5e3dc"><div style="font-weight:600;font-size:14px;flex:1">Vista previa <span style="font-weight:400;color:#888;font-size:12px">· Copia de seguridad</span></div><button id="pvs-x" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888780">&#x2715;</button></div>'
+   +'<div style="padding:12px 14px;overflow:auto;background:#e9e8e3;flex:1;min-height:0">'
+   +'<div style="background:#fff;border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.7;margin-bottom:10px">'
+   +'<b>Partes:</b> '+partes.length+'<br><b>Desde:</b> '+(fechas[0]||'-')+' &nbsp; <b>Hasta:</b> '+(fechas[fechas.length-1]||'-')+'<br><b>Tarifas guardadas:</b> '+Object.keys(tarifasCustom||{}).length+'<br><b>Tama&ntilde;o:</b> '+kb+' KB<br><b>Archivo:</b> partes_fran_backup_'+new Date().toISOString().slice(0,10)+'.json</div>'
+   +'<div style="font-size:11px;color:#666;margin-bottom:4px">Contenido (primeras l&iacute;neas)</div>'
+   +'<pre style="background:#fff;border-radius:8px;padding:10px;font-size:11px;white-space:pre-wrap;word-break:break-all;margin:0;max-height:38vh;overflow:auto">'+escHtmlT(json.slice(0,1800))+(json.length>1800?'\n…':'')+'</pre></div>'
+   +'<div style="display:flex;gap:8px;padding:10px 12px;border-top:1px solid #e5e3dc;justify-content:flex-end;flex-wrap:wrap"><button class="pv-btn pri" id="pvs-d">&#x2B07; Descargar copia</button><button class="pv-btn" id="pvs-c">Cerrar</button></div></div>';
+  document.body.appendChild(ov);
+  var cerrar=function(){ov.remove();};
+  document.getElementById('pvs-x').onclick=cerrar;document.getElementById('pvs-c').onclick=cerrar;
+  document.getElementById('pvs-d').onclick=function(){exportBackup();};
 }
 function pvPintaOpciones(){
   var cont=document.getElementById('pv-opc');
@@ -1507,7 +1564,7 @@ function pvPintaOpciones(){
     });
   }
   h+='<div style="font-size:10px;font-weight:600;color:#888780;text-transform:uppercase;margin-top:8px">Totales</div>';
-  [['horario','Horario (entrada y salida)'],['total','Total del día']].forEach(function(e){
+  _pv.extras.forEach(function(e){
     h+='<div class="pv-fila"><label><input type="checkbox" id="pv-fl-'+e[0]+'" '+(F[e[0]]!==false?'checked':'')+' onchange="pvOpcCambio()"> '+e[1]+'</label></div>';
   });
   h+='<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="pv-btn" style="padding:6px 10px;font-size:12px" onclick="pvOpcTodo(false)">Ocultar precios</button><button class="pv-btn" style="padding:6px 10px;font-size:12px" onclick="pvOpcTodo(true)">Mostrar todo</button></div>';
@@ -1520,7 +1577,7 @@ function pvOpcTodo(todo){
     if(todo){if(v)v.checked=true;if(pr){pr.disabled=false;pr.checked=true;}}
     else{if(pr&&!pr.disabled)pr.checked=false;}
   });
-  if(todo)['horario','total'].forEach(function(k){var f=document.getElementById('pv-fl-'+k);if(f)f.checked=true;});
+  if(todo)_pv.extras.forEach(function(e){var f=document.getElementById('pv-fl-'+e[0]);if(f)f.checked=true;});
   pvOpcCambio();
 }
 var _pvTimer=null;
@@ -1534,7 +1591,7 @@ function pvOpcCambio(){
     F.ver[k]=ver;F.precio[k]=pr?(ver&&pr.checked):true;
     guardar.ver[k]=F.ver[k];guardar.precio[k]=pr?(pr.checked||!ver?pr.checked:false):true;
   });
-  ['horario','total'].forEach(function(k){var f=document.getElementById('pv-fl-'+k);F[k]=f?f.checked:true;guardar.flags[k]=F[k];});
+  _pv.extras.forEach(function(e){var k=e[0];var f=document.getElementById('pv-fl-'+k);F[k]=f?f.checked:true;guardar.flags[k]=F[k];});
   try{
     var prev=_opcCompCargar();
     ['ver','precio','flags'].forEach(function(g){prev[g]=prev[g]||{};Object.keys(guardar[g]).forEach(function(k){prev[g][k]=guardar[g][k];});});
@@ -1551,9 +1608,9 @@ function cerrarPreview(){
   clearTimeout(_pvTimer);
   _pv=null;
 }
-function pvNombre(ext){return 'Parte_'+_pv.p.fecha+'_FRAN.'+ext;}
-function pvAsunto(){return 'Parte diario '+_pv.p.fecha.split('-').reverse().join('.')+' - '+_pv.p.nombre;}
-function pvTexto(){return buildTextoResumenDia(_pv.p,_pv.conImp,_pv.F);}
+function pvNombre(ext){if(_pv.modo==='mes'){var m=document.getElementById('sel-mes');return 'Resumen_'+((m&&m.value)||new Date().toISOString().slice(0,7))+'.'+ext;}return 'Parte_'+_pv.p.fecha+'_FRAN.'+ext;}
+function pvAsunto(){if(_pv.modo==='mes')return 'Resumen partes - '+_lastResumen.titulo;return 'Parte diario '+_pv.p.fecha.split('-').reverse().join('.')+' - '+_pv.p.nombre;}
+function pvTexto(){if(_pv.modo==='mes')return buildTextoResumen(true,_pv.F);return buildTextoResumenDia(_pv.p,_pv.conImp,_pv.F);}
 function pvBtn(txt,cls,fn){return '<button class="pv-btn '+cls+'" onclick="'+fn+'">'+txt+'</button>';}
 function pvPie(t){
   var h='';
@@ -1580,7 +1637,7 @@ function pvError(tok,msg){
   document.getElementById('pv-body').innerHTML='<div style="text-align:center;color:#A32D2D;padding:2rem;font-size:13px">'+msg+'</div>';
 }
 function pvDocPdf(){
-  if(!_pv.cache.doc) _pv.cache.doc=exportDiaPDFPorParte(_pv.p,_pv.conImp,_pv.F,true);
+  if(!_pv.cache.doc) _pv.cache.doc=(_pv.modo==='mes')?exportMensualPDF(_pv.F,true):exportDiaPDFPorParte(_pv.p,_pv.conImp,_pv.F,true);
   return _pv.cache.doc;
 }
 function pvMuestraPdf(tok){
@@ -1621,6 +1678,7 @@ function pvMuestraImg(tok){
     document.getElementById('pv-body').innerHTML='<img alt="Vista previa" src="'+cv.toDataURL('image/png')+'" style="width:100%;max-width:640px;display:block;margin:0 auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25)">';
   };
   if(_pv.cache.canvas){mostrar(_pv.cache.canvas);return;}
+  if(_pv.modo==='mes'){capturarSeccionCanvas(document.getElementById('tab-mensual'),elementosOcultosMensual(_pv.F),function(cv){if(_pv&&cv) _pv.cache.canvas=cv;mostrar(cv);});return;}
   exportDiaImagenPorId(_pv.p.id,_pv.conImp,_pv.p,_pv.F,function(cv){if(_pv&&cv) _pv.cache.canvas=cv;mostrar(cv);});
 }
 function pvMuestraTexto(t,tok){
@@ -2137,6 +2195,7 @@ function mostrarModalImagen(canvas, nombre){
   _imagenCanvas = canvas;
   _imagenNombre = nombre || 'imagen.png';
   var modal = document.getElementById('modal-imagen');
+  try{var mi=document.getElementById('mi-img');mi.innerHTML='';var im=new Image();im.src=canvas.toDataURL('image/png');im.style.cssText='width:100%;display:block;background:#fff';mi.appendChild(im);}catch(e){}
   modal.style.display = 'flex';
 }
 
@@ -2197,6 +2256,17 @@ function capturarYMostrarModal(div, nombre){
   });
 }
 
+function capturarSeccionCanvas(el, ocultar, cb){
+  var btns=el.querySelectorAll('button,input[type=checkbox],select');
+  btns.forEach(function(b){b.style.visibility='hidden';});
+  var ocultos=(ocultar||[]).map(function(n){var d=n.style.display;n.style.display='none';return [n,d];});
+  var restaurar=function(){btns.forEach(function(b){b.style.visibility='';});ocultos.forEach(function(x){x[0].style.display=x[1];});};
+  var go=function(){
+    html2canvas(el,{backgroundColor:'#f5f5f3',scale:2,useCORS:true,logging:false}).then(function(cv){restaurar();cb(cv);}).catch(function(){restaurar();cb(null);});
+  };
+  if(window.html2canvas){go();}
+  else{var sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';sc.onload=go;sc.onerror=function(){restaurar();cb(null);};document.head.appendChild(sc);}
+}
 function capturarSeccionYMostrarModal(el, nombre, ocultar){
   var btns=el.querySelectorAll('button,input[type=checkbox],select');
   btns.forEach(function(b){b.style.visibility='hidden';});
