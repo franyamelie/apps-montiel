@@ -98,7 +98,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <h1>&#x1F4C5; Parte Diario de Trabajo &mdash; FRAN (CH&Oacute;FER)</h1>
 <div class="sub">
   <span>Talleres Montiel S.L. &middot; 2024&ndash;2026 &middot; <strong id="total-count">500</strong> partes</span>
-  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261206-vp4</span>
+  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261206-vp5</span>
   <span id="nube-estado" style="font-size:11px;font-weight:600"></span>
   <button onclick="exportBackup()">&#x2B07; Backup JSON</button>
   <button class="ghost" onclick="vpBackup()">Vista previa</button>
@@ -2095,7 +2095,10 @@ function cerrarReloj(){
 
 function confirmarReloj(){
   document.getElementById(_relojInputId).value = String(_relojH).padStart(2,'0')+':'+String(_relojM).padStart(2,'0');
+  var _idR=_relojInputId;
   cerrarReloj();
+  /* Con el reloj el campo cambia sin avisar: hay que recalcular horas normales/extra igual que al escribir la hora */
+  if((_idR==='p-hinicio'||_idR==='p-hfin') && typeof calcularHorasAutomatico==='function') calcularHorasAutomatico();
 }
 
 function ahoraReloj(){
