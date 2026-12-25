@@ -55,6 +55,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#185FA5}
 .parte-card{background:#fff;border:1px solid #d3d1c7;border-radius:10px;padding:.75rem 1rem;margin-bottom:.5rem;display:grid;grid-template-columns:auto 1fr auto;gap:.75rem;align-items:start;content-visibility:auto;contain-intrinsic-size:auto 110px}
 .parte-fecha{font-size:11px;font-weight:600;color:#185FA5;white-space:nowrap}
 .parte-desc{font-size:12px;color:#5f5e5a;line-height:1.55;white-space:pre-wrap}
+.parte-desc.recogido{max-height:calc(1.55em * 4);overflow:hidden}
+.ver-mas{background:none;border:none;color:#185FA5;font-size:11px;font-weight:700;cursor:pointer;padding:3px 0 0;display:none}
 hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 .mes-header{font-size:13px;font-weight:500;color:#1a1a18;margin:1rem 0 .5rem;padding-bottom:.4rem;border-bottom:2px solid #185FA5}
 .empty{font-size:13px;color:#888780;text-align:center;padding:2rem;border:1px dashed #d3d1c7;border-radius:6px}
@@ -98,7 +100,7 @@ hr{border:none;border-top:1px solid #d3d1c7;margin:.65rem 0}
 <h1>&#x1F4C5; Parte Diario de Trabajo &mdash; FRAN (CH&Oacute;FER)</h1>
 <div class="sub">
   <span>Talleres Montiel S.L. &middot; 2024&ndash;2026 &middot; <strong id="total-count">500</strong> partes</span>
-  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261206-vp5</span>
+  <span id="build-marca" style="font-size:10px;font-weight:700;color:#185FA5">build-20261206-vp7</span>
   <span id="nube-estado" style="font-size:11px;font-weight:600"></span>
   <button onclick="exportBackup()">&#x2B07; Backup JSON</button>
   <button class="ghost" onclick="vpBackup()">Vista previa</button>
@@ -751,6 +753,18 @@ function mostrarRecordatorioBackup(){
 function guardarParte(){
   var p=buildParteObj();
   if(!p.fecha){alert('Selecciona una fecha');return;}
+  /* Aviso de fecha: evita guardar un parte en un día equivocado (futuro o fin de semana) sin darse cuenta */
+  (function(){
+    var d=new Date(p.fecha+'T12:00:00'),hoy=new Date().toISOString().slice(0,10),mot=[];
+    if(p.fecha>hoy) mot.push('es una fecha futura');
+    if(d.getDay()===0||d.getDay()===6) mot.push('cae en fin de semana');
+    if(mot.length){ p._avisoFecha=mot.join(' y '); }
+  })();
+  if(p._avisoFecha){
+    var _dd=new Date(p.fecha+'T12:00:00');
+    if(!confirm('Vas a guardar el parte con fecha '+DIAS_ES[_dd.getDay()]+' '+p.fecha.split('-').reverse().join('/')+' ('+p._avisoFecha+').\n\n\u00bfEs correcta la fecha? Aceptar = guardar, Cancelar = revisarla.')) return;
+  }
+  delete p._avisoFecha;
   if(editandoId!==null){
     var idx=partes.findIndex(function(x){return x.id===editandoId;});
     if(idx>=0) partes[idx]=p;
@@ -758,12 +772,12 @@ function guardarParte(){
     document.getElementById('lbl-modo').style.display='none';
     document.getElementById('btn-cancelar').style.display='none';
     document.getElementById('btn-guardar').textContent='\uD83D\uDCBE Guardar parte';
-    alert('Parte actualizado \u2713');
+    alert('Parte actualizado \u2713 \u2014 '+DIAS_ES[new Date(p.fecha+'T12:00:00').getDay()]+' '+p.fecha.split('-').reverse().join('/'));
   } else {
     var dup=partes.findIndex(function(x){return x.fecha===p.fecha;});
     if(dup>=0){if(!confirm('\u00bfYa existe un parte para esta fecha. Sobreescribir?'))return;partes[dup]=p;}
     else partes.push(p);
-    alert('Parte guardado \u2713');
+    alert('Parte guardado \u2713 \u2014 '+DIAS_ES[new Date(p.fecha+'T12:00:00').getDay()]+' '+p.fecha.split('-').reverse().join('/'));
   }
   partes.sort(function(a,b){return a.fecha.localeCompare(b.fecha);});
   save();
@@ -839,7 +853,8 @@ function renderPartes(){
     return header+'<div class="parte-card">'
       +'<div><div class="parte-fecha">'+p.fecha.split('-').reverse().join('.')+'</div><div style="font-size:10px;color:#888780;margin-top:2px">'+(p.dia||'')+'</div></div>'
       +'<div><div style="font-size:12px;font-weight:500;color:#185FA5;margin-bottom:3px">'+(p.lugar||'')+'</div>'
-      +'<div class="parte-desc" style="font-size:11.5px">'+(p.trabajo||'').replace(/\n/g,'<br>')+'</div>'
+      +'<div class="parte-desc recogido" id="pd-'+p.id+'" style="font-size:11.5px">'+(p.trabajo||'').replace(/\n/g,'<br>')+'</div>'
+      +'<button type="button" class="ver-mas" id="vm-'+p.id+'" onclick="toggleVerMas('+p.id+')">Ver m\u00e1s \u25be</button>'
       +'<div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">'+badges+'</div></div>'
       +'<div style="text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end">'
       +(mostrarImp&&imp.total>0?'<div style="font-size:13px;font-weight:600;color:#185FA5">'+fmt2(imp.total)+' &euro;</div>':'')
@@ -857,17 +872,34 @@ function renderPartes(){
   /* Se pinta por tandas para que el móvil no se quede colgado con muchos partes (se ve igual). */
   var _tok=(window._rpTok=(window._rpTok||0)+1);
   c.innerHTML=_items.slice(0,25).join('');
+  ajustarVerMas();
   if(_items.length>25){
     var _pos=25;
     (function paso(){
       if(_tok!==window._rpTok)return;
       c.insertAdjacentHTML('beforeend',_items.slice(_pos,_pos+25).join(''));
       _pos+=25;
+      ajustarVerMas();
       if(_pos<_items.length)setTimeout(paso,30);
     })();
   }
 }
 
+
+/* Lista de partes: la descripci\u00f3n sale recogida (4 l\u00edneas) y se abre con "Ver m\u00e1s". Solo cambia c\u00f3mo se ve en la lista. */
+function ajustarVerMas(){
+  document.querySelectorAll('#lista-partes .parte-desc.recogido').forEach(function(d){
+    var id=d.id.replace('pd-',''), b=document.getElementById('vm-'+id);
+    if(b) b.style.display=(d.scrollHeight>d.clientHeight+2)?'block':'none';
+  });
+}
+function toggleVerMas(id){
+  var d=document.getElementById('pd-'+id), b=document.getElementById('vm-'+id);
+  if(!d||!b) return;
+  var abierto=d.classList.toggle('recogido')===false;
+  b.textContent=abierto?'Ver menos \u25b4':'Ver m\u00e1s \u25be';
+  b.style.display='block';
+}
 
 // ===== CALCULAR RANGO =====
 function addPrecio(desg,campo,cantidad,precio){
