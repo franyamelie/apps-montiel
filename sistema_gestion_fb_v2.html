@@ -343,6 +343,7 @@ hr{border:none;border-top:1px solid #e8e4dc;margin:.75rem 0}
       <button class="btn btn-ghost" onclick="if(confirm('¿Borrar TODOS los datos?'))resetDatos()">🗑 Resetear datos</button>
     </div>
   </div>
+  <div class="card" id="fb-nube"></div>
 </div>
 
 <!-- ===== PLAN FINANCIERO ===== -->
@@ -498,13 +499,16 @@ var DB = {
 
 function load(){
   var saved=localStorage.getItem('fb_gestion');
-  if(saved){try{DB=JSON.parse(saved);}catch(e){}}
+  var bien=false,base=DB;
+  if(saved){try{var g=JSON.parse(saved);if(g&&typeof g==='object'){DB=Object.assign({},base,g);bien=true;}}catch(e){}}
+  /* Si aquí no hay datos legibles, se olvida lo sincronizado para que vuelva de Supabase y nunca se tome por borrado. */
+  if(!bien){try{localStorage.removeItem('fb_reg');}catch(e){}}
   // Defaults
   if(!DB.mesas||!DB.mesas.length){
     for(var i=1;i<=10;i++) DB.mesas.push({id:i,num:i,capacidad:4,estado:'libre',zona:'Sala'});
   }
 }
-function save(){try{localStorage.setItem('fb_gestion',JSON.stringify(DB));}catch(e){}}
+function save(){fbGuarda();fbCambio();}
 function gv(id){return parseFloat(document.getElementById(id)?.value)||0;}
 function gs(id){return document.getElementById(id)?.value||'';}
 function sv(id,v){if(document.getElementById(id))document.getElementById(id).value=v;}
@@ -530,7 +534,7 @@ function showTab(t){
   if(t==='ventas'){renderStatsVentas();renderVentas();}
   if(t==='gastos'){renderStatsGastos();renderGastos();}
   if(t==='pyg'){sv('pyg-mes',thisMonth());renderPyG();}
-  if(t==='config')renderConfig();
+  if(t==='config'){renderConfig();fbPinta();}
   if(t==='planfin'){buildMonthGridFin('ventas-grid-fin','vf',5000);buildMonthGridFin('compras-grid','cf',1500);renderPersonal();}
   if(t==='breakeven')renderBreakeven();
   if(t==='tesoreria')renderTesoreria();
@@ -1376,11 +1380,117 @@ function exportPDF(tipo){
 // Update showTab to handle new financial tabs
 
 // =============================================
+// SUPABASE: los mismos datos en todos los dispositivos
+// =============================================
+var FB_VER='build-20261227-fb1',FB_T='panel_registros',FB_COL=['platos','escandallos','stock','proveedores','mesas','reservas','ventas','gastos'];
+var fbOcup=false,fbOtra=false,fbTimer=null,fbTxt='',fbRef=null;
+function fbLee(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}}
+function fbPon(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true;}catch(e){return false;}}
+function fbGuarda(){fbPon('fb_gestion',DB);}
+function fbConf(){return fbLee('fb_sb_conf',null);}
+function fbSes(){return fbLee('fb_sb_sesion',null);}
+function fbActiva(){return !!(fbConf()&&fbSes());}
+function fbEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function fbCanon(o){if(o===null||typeof o!=='object')return JSON.stringify(o);if(Array.isArray(o))return '['+o.map(fbCanon).join(',')+']';return '{'+Object.keys(o).filter(function(k){return o[k]!==undefined;}).sort().map(function(k){return JSON.stringify(k)+':'+fbCanon(o[k]);}).join(',')+'}';}
+function fbHash(o){var s=fbCanon(o),a=5381,b=52711;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);a=(a*33)^c;b=(b*31)^c;a|=0;b|=0;}return s.length+':'+(a>>>0).toString(16)+':'+(b>>>0).toString(16);}
+function fbEstado(){var m={'fb:cfg':DB.config,'fb:cats':DB.categorias};FB_COL.forEach(function(c){(DB[c]||[]).forEach(function(x){if(x&&x.id!=null)m['fb:'+c+':'+x.id]=x;});});return m;}
+/* Apunta qué ha cambiado aquí desde la última vez: {huella, momento, pendiente}. Huella null = borrado. */
+function fbMarca(){
+  var R=fbLee('fb_reg',null);if(!R)return null;
+  var m=fbEstado(),ya=Date.now();
+  Object.keys(m).forEach(function(k){var h=fbHash(m[k]);if(!R[k]||R[k].h!==h)R[k]={h:h,ts:Math.max(ya,R[k]?R[k].ts+1:0),p:1};});
+  Object.keys(R).forEach(function(k){if(R[k].h!==null&&!m[k])R[k]={h:null,ts:Math.max(ya,R[k].ts+1),p:1};});
+  fbPon('fb_reg',R);return R;
+}
+function fbCambio(){if(!fbActiva())return;fbMarca();clearTimeout(fbTimer);fbTimer=setTimeout(fbSync,800);}
+function fbSesion(j){fbPon('fb_sb_sesion',{access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000});}
+function fbErr(m){var e=new Error(m);e.humano=true;return e;}
+async function fbToken(){
+  var s=fbSes(),c=fbConf();if(!s)throw fbErr('Vuelve a entrar con tu contraseña en Config.');
+  if(Date.now()<s.exp-60000)return s.access;
+  if(!fbRef)fbRef=(async function(){try{
+    var r=await fetch(c.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:s.refresh})});
+    if(r.status===400||r.status===401){localStorage.removeItem('fb_sb_sesion');throw fbErr('La sesión ha caducado. Vuelve a entrar en Config.');}
+    if(!r.ok)throw fbErr('Supabase no responde (error '+r.status+').');
+    fbSesion(await r.json());return fbSes().access;
+  }finally{fbRef=null;}})();
+  return fbRef;
+}
+async function fbApi(q,op){
+  op=op||{};var c=fbConf(),t=await fbToken();
+  var r=await fetch(c.url+'/rest/v1/'+FB_T+q,Object.assign({cache:'no-store'},op,{headers:Object.assign({apikey:c.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},op.headers||{})}));
+  if(r.status===404)throw fbErr('Falta la tabla de ajustes en Supabase.');
+  if(r.status===401||r.status===403)throw fbErr('Supabase no permite el acceso.');
+  if(!r.ok)throw fbErr('Supabase no responde (error '+r.status+').');
+  return r;
+}
+async function fbTrae(){var l=[],o=0;while(true){var t=await(await fbApi('?select=clave,valor,ts&clave=like.fb%3A*&order=clave.asc&limit=500&offset='+o)).json();l=l.concat(t);if(t.length<500)return l;o+=500;}}
+function fbAplica(k,v){
+  if(k==='fb:cfg'){if(v)DB.config=v;return;}
+  if(k==='fb:cats'){if(v)DB.categorias=v;return;}
+  var p=k.split(':'),c=p[1],id=p.slice(2).join(':');if(FB_COL.indexOf(c)<0)return;
+  var i=DB[c].findIndex(function(x){return x&&String(x.id)===id;});
+  if(v===null){if(i>=0)DB[c].splice(i,1);}else if(i>=0)DB[c][i]=v;else DB[c].push(v);
+}
+async function fbSync(){
+  if(!fbActiva())return;if(fbOcup){fbOtra=true;return;}fbOcup=true;var cambio=false;
+  try{
+    fbDi('Sincronizando…');
+    var filas=await fbTrae(),R=fbMarca(),hay={};
+    if(!R){R={};var m=fbEstado();Object.keys(m).forEach(function(k){R[k]={h:fbHash(m[k]),ts:0,p:1};});} /* primera vez: manda Supabase y se añade lo que allí no esté */
+    filas.forEach(function(f){hay[f.clave]=1;var l=R[f.clave],h=f.valor===null?null:fbHash(f.valor);
+      if(!l||f.ts>l.ts){if(!l||l.h!==h){fbAplica(f.clave,f.valor);cambio=true;}R[f.clave]={h:h,ts:f.ts};}});
+    Object.keys(R).forEach(function(k){if(!R[k].ts)R[k].ts=Date.now();});
+    if(cambio){DB.mesas.sort(function(a,b){return (a.num||0)-(b.num||0);});fbGuarda();}
+    fbPon('fb_reg',R);
+    var e=fbEstado(),sube=Object.keys(R).filter(function(k){return R[k].p||!hay[k];}).map(function(k){return {clave:k,valor:R[k].h===null?null:e[k],ts:R[k].ts};});
+    for(var i=0;i<sube.length;i+=200)await fbApi('?on_conflict=usuario,clave',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(sube.slice(i,i+200))});
+    var A=fbLee('fb_reg',{});sube.forEach(function(x){if(A[x.clave]&&A[x.clave].ts===x.ts)delete A[x.clave].p;});fbPon('fb_reg',A);
+    fbDi('Sincronizado a las '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}));
+  }catch(err){fbDi(err.humano?err.message:'Sin conexión con Supabase. Los cambios quedan guardados aquí y se subirán después.');}
+  finally{fbOcup=false;if(cambio)try{fbRefresca();}catch(e){}if(fbOtra){fbOtra=false;setTimeout(fbSync,200);}}
+}
+/* No se repinta mientras se está escribiendo. */
+function fbRefresca(){
+  document.getElementById('nombre-negocio').textContent=DB.config.nombre;
+  var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+  ['inicio','carta','escandallos','stock','proveedores','alergenos','mesas','ventas','gastos','pyg'].forEach(function(t){if(document.getElementById('tab-'+t).style.display!=='none')showTab(t);});
+}
+function fbDi(t){fbTxt=t;var el=document.getElementById('fb-estado');if(el)el.textContent=t;}
+function fbPinta(){
+  var el=document.getElementById('fb-nube');if(!el)return;
+  if(fbActiva()){
+    el.innerHTML='<div class="card-title">☁ Supabase</div><div style="font-size:13px;margin-bottom:.5rem">Conectado como '+fbEsc(fbConf().email)+'. Los cambios se guardan solos en todos tus dispositivos.</div><div id="fb-estado" style="font-size:12px;color:#666;margin-bottom:.6rem">'+fbEsc(fbTxt)+'</div><button class="btn btn-primary" onclick="fbSync()">Sincronizar ahora</button> <button class="btn" onclick="fbSalir()">Desconectar este dispositivo</button><div style="font-size:11px;color:#666;margin-top:.6rem">'+FB_VER+'</div>';return;}
+  var c=fbConf()||fbLee('tp_sb_conf',null)||fbLee('pd_sb_conf',null)||{};
+  el.innerHTML='<div class="card-title">☁ Supabase</div><div style="font-size:13px;margin-bottom:.6rem">Conéctate con el mismo correo y contraseña que TimerPro para tener los mismos datos en todos tus dispositivos.</div><div class="grid2">'
+    +[['url','Dirección del proyecto','url'],['key','Clave pública','text'],['email','Correo','email'],['pass','Contraseña','password']].map(function(x){return '<div class="field"><label class="lbl" for="fb-'+x[0]+'">'+x[1]+'</label><input id="fb-'+x[0]+'" type="'+x[2]+'" value="'+fbEsc(c[x[0]]||'')+'"></div>';}).join('')
+    +'</div><div id="fb-msg" role="alert" style="color:#a32d2d;font-size:13px;margin:.5rem 0"></div><button class="btn btn-primary" onclick="fbConectar()">Conectar</button><div style="font-size:11px;color:#666;margin-top:.6rem">'+FB_VER+'</div>';
+}
+async function fbConectar(){
+  var c={url:gs('fb-url').trim().replace(/\/+$/,''),key:gs('fb-key').trim(),email:gs('fb-email').trim().toLowerCase()},p=gs('fb-pass'),di=function(t){var e=document.getElementById('fb-msg');if(e)e.textContent=t;};
+  if(!/^https:\/\/[^\/]+$/.test(c.url)||!c.key||!c.email||!p){di('Faltan datos.');return;}
+  di('Conectando…');
+  try{
+    var r=await fetch(c.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify({email:c.email,password:p})});
+    if(r.status===400||r.status===401){di('El correo o la contraseña no son correctos.');return;}
+    if(!r.ok){di('Supabase no responde (error '+r.status+').');return;}
+    var j=await r.json();
+    if(!fbLee('fb_reg',null)&&(DB.platos.length||DB.escandallos.length||DB.stock.length||DB.proveedores.length||DB.ventas.length||DB.gastos.length||DB.reservas.length))exportarDatos(); /* copia de lo que haya aquí antes de unir */
+    fbPon('fb_sb_conf',c);fbSesion(j);await fbSync();renderConfig();fbPinta();
+  }catch(e){di('No se ha podido conectar con Supabase.');}
+}
+function fbSalir(){if(!confirm('¿Desconectar este dispositivo? Los datos se quedan aquí y en Supabase.'))return;localStorage.removeItem('fb_sb_sesion');fbPinta();}
+window.addEventListener('online',fbSync);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)fbSync();});
+setInterval(function(){if(!document.hidden)fbSync();},60000);
+
+// =============================================
 // INIT
 // =============================================
 load();
 document.getElementById('nombre-negocio').textContent=DB.config.nombre;
 sv('v-fecha',today());sv('g-fecha',today());sv('filtro-mes-ventas',thisMonth());sv('filtro-mes-gastos',thisMonth());sv('fecha-reserva',today());
+fbSync();
 renderInicio();
 </script>
 </body>
